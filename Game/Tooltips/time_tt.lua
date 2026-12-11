@@ -335,7 +335,7 @@ function LPS:BuildTimeTooltip()
 
     GameTooltip:ClearLines()
 
-    if LPS.Retail then
+    if LPS.Retail or LPS.Forever then
         local raids = {}
         local dungeons = {}
 
@@ -347,8 +347,6 @@ function LPS:BuildTimeTooltip()
             local name, _, reset, difficulty, locked, _, _, isRaid, maxPlayers, _, numEncounters, encounterProgress, _ = GetSavedInstanceInfo(i)
 
             if locked then
-                local diffChar = difficultyLetter[difficulty] or "?"
-                local color = difficultyColor[diffChar] or "|cFFFFFFFF"
                 local icon = instanceIconByName[name]
                 if not icon and type(name) == "string" then
                     local baseName = name:match("^(.-):")
@@ -361,17 +359,31 @@ function LPS:BuildTimeTooltip()
                 local safeMaxPlayers = tonumber(maxPlayers) or 0
                 local safeEncounterProgress = tonumber(encounterProgress) or 0
                 local safeNumEncounters = tonumber(numEncounters) or 0
+                local left
 
-                local left = string.format(
-                    "|T%s:16:16|t%d %s%s|r |cFFAAAAAA(%s, %d/%d)|r",
-                    icon,
-                    safeMaxPlayers,
-                    color,
-                    diffChar,
-                    safeName,
-                    safeEncounterProgress,
-                    safeNumEncounters
-                )
+                if LPS.Forever then
+                    left = string.format(
+                        "|T%s:16:16|t %d |cFFAAAAAA(%s, %d/%d)|r",
+                        icon,
+                        safeMaxPlayers,
+                        safeName,
+                        safeEncounterProgress,
+                        safeNumEncounters
+                    )
+                else
+                    local diffChar = difficultyLetter[difficulty] or "?"
+                    local color = difficultyColor[diffChar] or "|cFFFFFFFF"
+                    left = string.format(
+                        "|T%s:16:16|t %d %s%s|r |cFFAAAAAA(%s, %d/%d)|r",
+                        icon,
+                        safeMaxPlayers,
+                        color,
+                        diffChar,
+                        safeName,
+                        safeEncounterProgress,
+                        safeNumEncounters
+                    )
+                end
 
                 local right = LPS:FormatTime(reset)
                 local entry = {left = left, right = right}
