@@ -155,6 +155,7 @@ function LPS:ApplyPanelVisibility(frames, slotList, showDT)
     local shownNow = {}
     for key, f in pairs(frames) do
         if key ~= "location" and key ~= "minimapButton"
+            and key ~= "coordsX" and key ~= "coordsY"
             and type(f) == "table" and f.SetShown and f.IsShown then
                 f:SetShown(showDT and LPS:SlotListContains(slotList, key))
                 if f:IsShown() then shownNow[#shownNow + 1] = f end
@@ -230,6 +231,10 @@ function LPS:PositionSlotChain(chain, side, frames, spacing)
     local edgePoint = isLeft and "LEFT" or "RIGHT"
     local sign = isLeft and -1 or 1
     local anchorTo, anchorPoint = frames.location, edgePoint
+    local coordF = frames[isLeft and "coordsX" or "coordsY"]
+    if coordF and coordF.IsShown and coordF:IsShown() then
+        anchorTo, anchorPoint = coordF, edgePoint
+    end
     local seen = {}
     for idx = 1, #chain do
         local entry = chain[idx]
@@ -295,7 +300,8 @@ function LPS:ApplyLayout()
         frames.location._lpsMinWidth = locMinWidth
     end
     for key, f in pairs(frames) do
-        if key ~= "location" and key ~= "minimapButton" and f then
+        if key ~= "location" and key ~= "minimapButton"
+            and key ~= "coordsX" and key ~= "coordsY" and f then
             f._lpsPaddingX = dtPaddingX
             f._lpsPaddingY = dtPaddingY
             f._lpsMinWidth = dtMinWidth
@@ -327,6 +333,10 @@ function LPS:ApplyLayout()
     for _, e in ipairs(slotList) do
         local f = LPS:SlotGetFrameByKey(e.key)
         if f then frames[e.key] = f end
+    end
+
+    if LPS.ApplyLocCoords then
+        LPS:ApplyLocCoords()
     end
 
     LPS:PositionSlotChain(leftChain, "LEFT", frames, spacing)
@@ -1016,19 +1026,22 @@ end
 
 function LPS:ApplyCoordsUpdateInterval()
     local db = LPS:GetDB()
-    local f = LPS.frame and LPS.frame.coords
-    if not f or not f._lpsUpdateFunc then return end
     local interval = tonumber(db.general and db.general.coordsTimeUpdate) or 0.2
     interval = math.max(interval, 0.05)
-    if f._lpsTicker then
-        f._lpsTicker:Cancel()
-        f._lpsTicker = nil
-    end
-    f._lpsTicker = C_Timer.NewTicker(interval, function()
-        if f._lpsUpdateFunc and f:IsShown() and (not f:GetParent() or f:GetParent():IsShown()) then
-            f._lpsUpdateFunc(f)
+    for _, key in ipairs({ "coords", "coordsX", "coordsY" }) do
+        local f = LPS.frame and LPS.frame[key]
+        if f and f._lpsUpdateFunc then
+            if f._lpsTicker then
+                f._lpsTicker:Cancel()
+                f._lpsTicker = nil
+            end
+            f._lpsTicker = C_Timer.NewTicker(interval, function()
+                if f._lpsUpdateFunc and f:IsShown() and (not f:GetParent() or f:GetParent():IsShown()) then
+                    f._lpsUpdateFunc(f)
+                end
+            end)
         end
-    end)
+    end
 end
 
 function LPS:ApplyStyle()

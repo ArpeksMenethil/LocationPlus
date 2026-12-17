@@ -100,6 +100,21 @@ LPS.Options.BuildTree.tabs.layout = function()
                         end,
                     },
                     font = slotFontSelect("location", 3),
+                    locCoordsGap = {
+                        order = 3.5,
+                        type = "range",
+                        name = L.LOC_COORDS_GAP,
+                        desc = L.LOC_COORDS_GAP_DESC,
+                        min = -5,
+                        max = 50,
+                        step = 1,
+                        disabled = function() return not LPS:GetOptionDB().show.locCoords end,
+                        get = function() return LPS:GetOptionDB().layout.locCoordsGap end,
+                        set = function(_, v)
+                            LPS:GetOptionDB().layout.locCoordsGap = v
+                            LPS:ApplyOptionsRefresh()
+                        end,
+                    },
                     anchorPoint = {
                         order = 4,
                         type = "select",

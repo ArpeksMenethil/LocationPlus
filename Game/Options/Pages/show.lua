@@ -70,6 +70,20 @@ LPS.Options.BuildTree.tabs.show = function()
                             end
                         end,
                     },
+                    locCoords = {
+                        order = 4,
+                        type = "toggle",
+                        name = L.LOC_COORDS,
+                        desc = L.LOC_COORDS_DESC,
+
+                        get = function() return LPS:GetOptionDB().show.locCoords end,
+                        set = function(_, v)
+                            LPS:GetOptionDB().show.locCoords = v
+                            if LPS.InvalidateLayoutCache then LPS:InvalidateLayoutCache() end
+                            if LPS.ApplyLocCoords then LPS:ApplyLocCoords() end
+                            LPS:ApplyOptionsRefresh()
+                        end,
+                    },
                 },
             },
             coordsGroup = {
@@ -86,9 +100,11 @@ LPS.Options.BuildTree.tabs.show = function()
                         get = function() return LPS:GetOptionDB().show.dig end,
                         set = function(_, v)
                             LPS:GetOptionDB().show.dig = v
-                            local f = LPS.frame and LPS.frame.coords
-                            if f and f._lpsUpdateFunc then
-                                f._lpsUpdateFunc(f)
+                            for _, key in ipairs({ "coords", "coordsX", "coordsY" }) do
+                                local f = LPS.frame and LPS.frame[key]
+                                if f and f._lpsUpdateFunc then
+                                    f._lpsUpdateFunc(f)
+                                end
                             end
                         end,
                     },

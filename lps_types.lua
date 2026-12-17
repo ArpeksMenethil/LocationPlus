@@ -97,6 +97,7 @@
 --- @field IsDev boolean
 --- @field ApplyAddonCompartmentRegistration fun(self: LPS): nil
 --- @field ApplyAllSettings fun(self: LPS): nil
+--- @field ApplyLocCoords fun(self: LPS): nil
 --- @field ApplyCoordsUpdateInterval fun(self: LPS): nil
 --- @field ApplyCoordsVisibility fun(self: LPS): nil
 --- @field ApplyDefaults fun(self: LPS, db: table, defaults: table): nil
@@ -136,6 +137,7 @@
 --- @field EditModeRegisterFrame fun(self: LPS): nil
 --- @field EditModeRestoreOwnSettings fun(self: LPS): nil
 --- @field EditModeSetPosition fun(self: LPS, point: string, relPoint: string, x: number, y: number): nil
+--- @field EnsureLocCoordsFrame fun(self: LPS, axis: string): Frame?
 --- @field FormatMoney fun(self: LPS, money: number, keepEmptyUnits: boolean?): string
 --- @field FormatMoneySmart fun(self: LPS, amount: number): string
 --- @field FormatTime fun(self: LPS, seconds: number): string
