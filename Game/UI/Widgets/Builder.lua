@@ -118,6 +118,88 @@ function LPS:ApplyLabelRole(text, str)
         text.themeRole = "heading"
     end
 end
+
+--------------------------------------------------
+-- Метка «НОВИНКА» и инфо-панель строк настроек
+--------------------------------------------------
+--- Наведение на строку: название и описание настройки показываются в
+--- инфо-панели справа. Для новых пунктов (entry.newKey из LPS.Options.NEW) —
+--- метка «НОВИНКА», которая гаснет при наведении (MarkOptionSeen).
+--- Ставится только для интерактивных строк; заголовки и описания пропускаются.
+function LPS:AttachRowExtras(row, entry, control)
+    if not control or control.hidden then return end
+    local kind = entry.kind
+    if kind ~= "toggle" and kind ~= "slider" and kind ~= "dropdown"
+        and kind ~= "input" and kind ~= "color" and kind ~= "button" then
+        return
+    end
+    local label = entry.label
+    if type(label) ~= "string" or label == "" or label == " " then label = nil end
+    local desc = entry.tooltip
+    local isNew = entry.newKey and LPS.IsOptionNew and LPS:IsOptionNew(entry.newKey)
+    if not (label or desc) and not isNew then return end
+
+    -- Кнопки: инфо-панель вешаем на саму кнопку (в ряду их несколько).
+    if kind == "button" then
+        if (label or desc) and control.button then
+            control.button:HookScript("OnEnter", function()
+                LPS:PanelSetInfo(label, desc)
+            end)
+        end
+        return
+    end
+
+    -- Над самой строкой лежат её контролы (чекбокс, поле, dropdown) — поверх
+    -- них row-фрейм OnEnter не получает, поэтому хуки ставим и на контролы.
+    local hoverTargets = {}
+    if kind == "toggle" then
+        hoverTargets = { control.toggle }
+    elseif kind == "slider" then
+        hoverTargets = { control.slider and control.slider.hit }
+    elseif kind == "dropdown" then
+        hoverTargets = { control.dropdown }
+    elseif kind == "color" then
+        hoverTargets = { control.swatch }
+    elseif kind == "input" then
+        hoverTargets = { control.edit }
+    end
+
+    if isNew then
+        local badge = LPS:CreateNewBadge(row)
+        row.newBadge = badge
+        local rh = row:GetHeight() or 20
+        badge:SetPoint("TOP", row, "TOP", 0, -(rh - 14) / 2)
+        if kind == "toggle" and control.toggle then
+            badge:SetPoint("LEFT", control.toggle, "RIGHT", 8, 0)
+        elseif control.label then
+            local tw = control.label:GetStringWidth() or 0
+            if tw < 1 then tw = 60 end
+            badge:SetPoint("LEFT", control.label, "LEFT", tw + 8, 0)
+        else
+            badge:SetPoint("RIGHT", row, "RIGHT", 0, 0)
+        end
+    end
+
+    local function showInfo()
+        LPS:PanelSetInfo(label, desc)
+    end
+    local function markSeen()
+        if row.newBadge and row.newBadge:IsShown() then
+            LPS:MarkOptionSeen(entry.newKey)
+            row.newBadge:Hide()
+            if LPS.RefreshNewBadges then LPS:RefreshNewBadges() end
+        end
+    end
+    row:EnableMouse(true)
+    for _, target in ipairs(hoverTargets) do
+        if target then
+            if label or desc then target:HookScript("OnEnter", showInfo) end
+            if isNew then target:HookScript("OnEnter", markSeen) end
+        end
+    end
+    if label or desc then row:HookScript("OnEnter", showInfo) end
+    if isNew then row:HookScript("OnEnter", markSeen) end
+end
 --- Многострочный description (About-тексты): высота считается по строкам,
 --- иначе метка с \n обрезается фиксированной высотой строки 16px.
 function LPS:BuildMultilineLabel(row, entry)
@@ -566,7 +648,7 @@ function LPS:BuildOptionPage(parent, entries, opts)
                 local groupControls = {}
                 for bi, bentry in ipairs(btnGroup) do
                     local control = LPS:BuildControl(page, bentry, row)
-                    LPS:SetRowTooltip(row, control, bentry)
+                    LPS:AttachRowExtras(row, bentry, control)
                     if control.button then
                         control.button.index = bi
                     end
@@ -583,7 +665,7 @@ function LPS:BuildOptionPage(parent, entries, opts)
                 first = false
             else
                 local control = LPS:BuildControl(page, entry, row)
-                LPS:SetRowTooltip(row, control, entry)
+                LPS:AttachRowExtras(row, entry, control)
                 if (control.multiline and row:GetHeight() > height)
                     or (control.image and row:GetHeight() ~= height) then
                         if not placedRight then

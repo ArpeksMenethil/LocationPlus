@@ -1,14 +1,18 @@
 local LPS = _G.ArpeksLPS and _G.ArpeksLPS.LPS
 if not LPS then return end
 local L = LPS.L
---- Каркас нативного окна настроек: заголовок, навигация, страницы (порт ConfigPanel).
-local MIN_WIDTH = 560
-local MIN_HEIGHT = 420
-local DEFAULT_WIDTH = 640
-local DEFAULT_HEIGHT = 520
-local NAV_WIDTH = 140
-local TITLE_HEIGHT = 32
-local CONTENT_PAD = 14
+--- Нативное окно настроек: бронзово-золотой каркас с текстурным фоном, верхние
+--- вкладки «Настройки / Окно / Что нового», список категорий слева, настройки
+--- в центре и инфо-панель наведённой строки справа.
+local MIN_WIDTH = 620
+local MIN_HEIGHT = 440
+local DEFAULT_WIDTH = 760
+local DEFAULT_HEIGHT = 580
+local NAV_WIDTH = 152
+local INFO_WIDTH = 196
+local TITLE_HEIGHT = 34
+local TAB_BAND = 32
+local CONTENT_PAD = 12
 local WINDOW_PAGE = "window"
 local frame
 local pages = {}
@@ -52,9 +56,6 @@ function LPS:PanelCreateScrollPage(container)
     return scroll, scroll.content
 end
 --- Пересинхронизация геометрии скролл-контента всех созданных страниц.
---- Вызывается при изменении размера окна и при его показе: если страница
---- была построена, когда фрейм имел нулевой/единичный размер, строки
---- остались бы невидимыми (пустые вкладки).
 function LPS:PanelSyncPagesGeometry()
     if not frame or not frame.pageFrames then return end
     for _, container in pairs(frame.pageFrames) do
@@ -81,8 +82,7 @@ function LPS:PanelSaveFrameSize()
 end
 
 --- Значение по умолчанию для dropdown'а акцента: "default" = цвет текущего
---- класса игрока; если сохранён класс, недоступный в этой игре (например,
---- Evoker в Classic) — считаем значение невалидным и показываем "default".
+--- класса игрока; если сохранён класс, недоступный в этой игре — "default".
 function LPS:GetValidAccentValue()
     local db = LPS:GetDB()
     local ui = db and db.uiOptions
@@ -94,21 +94,12 @@ function LPS:GetValidAccentValue()
     return "default"
 end
 
---- Строки внутренней страницы «Настройка окна»: тема окна, цвета акцента,
---- свой цвет фона окна и масштаб. Раньше это была отдельная вкладка
---- «Внешний вид» (Game/Options/appearance.lua) — теперь только эта страница
---- под кнопкой-шестерёнкой в заголовке.
+--- Строки внутренней страницы «Настройка окна»: тема окна, цвет акцента, масштаб.
 function LPS:BuildWindowEntries(L)
     local function UIOpts()
         local db = LPS:GetDB()
         db.uiOptions = db.uiOptions or {}
         return db.uiOptions
-    end
-    local function ApplyTheme()
-        LPS:PanelRefreshTheme()
-        if LPS.ApplyOptionsRefresh then
-            LPS:ApplyOptionsRefresh()
-        end
     end
     return {
         { kind = "header", label = L.THEME },
@@ -128,45 +119,48 @@ function LPS:BuildWindowEntries(L)
                 LPS:ThemeSet(value)
             end,
         },
-                    { kind = "header", label = L.THEME_COLOR },
-                    {
-                        kind = "dropdown", key = "themeColor", label = L.THEME_COLOR,
-                        tooltip = L.THEME_COLOR_DESC,
-                        items = function() return LPS:GetThemeAccentItems() end,
-                        get = function() return LPS:GetValidAccentValue() end,
-                        set = function(v) UIOpts().themeColor = v end,
-                        onChange = ApplyTheme,
-                    },
-                            { kind = "header", label = L.SIZE_AND_SCALE },
-                            {
-                                kind = "slider", key = "uiScale", label = L.WINDOW_SCALE,
-                                tooltip = L.WINDOW_SCALE_DESC,
-                                min = 0.5, max = 1.5, step = 0.05, format = "%.2f",
-                                commitOnRelease = true,
-                                get = function()
-                                    local db = LPS:GetDB()
-                                    local ui = db and db.uiOptions
-                                    return (ui and tonumber(ui.scale)) or 1.0
-                                end,
-                                set = function() end,
-                                onChange = function(value)
-                                    LPS:PanelSetWindowScale(value)
-                                end,
-                            },
-                                        {
-                                            kind = "button", key = "resetAppearance", label = L.RESET_APPEARANCE,
-                                            tooltip = L.RESET_APPEARANCE_DESC,
-                                            func = function()
-                                                local ui = UIOpts()
-                                                ui.theme = nil
-                                                ui.themeColor = nil
-                                                ui.scale = 1.0
-                                                LPS:ThemeSet("modern")
-                                                LPS:PanelSetWindowScale(1.0)
-                                                ApplyTheme()
-                                                LPS:PanelRefreshActivePage()
-                                            end,
-                                        },
+        { kind = "header", label = L.THEME_COLOR },
+        {
+            kind = "dropdown", key = "themeColor", label = L.THEME_COLOR,
+            tooltip = L.THEME_COLOR_DESC,
+            items = function() return LPS:GetThemeAccentItems() end,
+            get = function() return LPS:GetValidAccentValue() end,
+            set = function(v) UIOpts().themeColor = v end,
+            -- Пересборка окна (как при смене темы): акцент перекрашивается везде.
+            onChange = function()
+                LPS:ThemeSet(LPS:GetThemeKey())
+            end,
+        },
+        { kind = "header", label = L.SIZE_AND_SCALE },
+        {
+            kind = "slider", key = "uiScale", label = L.WINDOW_SCALE,
+            tooltip = L.WINDOW_SCALE_DESC,
+            min = 0.5, max = 1.5, step = 0.05, format = "%.2f",
+            commitOnRelease = true,
+            get = function()
+                local db = LPS:GetDB()
+                local ui = db and db.uiOptions
+                return (ui and tonumber(ui.scale)) or 1.0
+            end,
+            set = function() end,
+            onChange = function(value)
+                LPS:PanelSetWindowScale(value)
+            end,
+        },
+        {
+            kind = "button", key = "resetAppearance", label = L.RESET_APPEARANCE,
+            tooltip = L.RESET_APPEARANCE_DESC,
+            func = function()
+                local ui = UIOpts()
+                ui.theme = nil
+                ui.themeColor = nil
+                ui.scale = 1.0
+                LPS:ThemeSet("aurum")
+                LPS:PanelSetWindowScale(1.0)
+                ApplyTheme()
+                LPS:PanelRefreshActivePage()
+            end,
+        },
     }
 end
 
@@ -185,18 +179,6 @@ pages[WINDOW_PAGE] = {
     end,
 }
 
---- Кнопка шестерёнки: переключает страницу «Настройка окна» (порт ToggleWindowSettings).
-function LPS:PanelToggleWindowSettings()
-    if not frame then return end
-    if frame._minimized then
-        LPS:PanelSetMinimized(false)
-    end
-    if frame._activePage == WINDOW_PAGE then
-        LPS:PanelShowPage(frame._lastAddonPage or (pageOrder[1] and pageOrder[1].key))
-    else
-        LPS:PanelShowPage(WINDOW_PAGE)
-    end
-end
 function LPS:CreateCircleButton(parent, iconName, isClose)
     local btn = CreateFrame("Button", nil, parent)
     btn:SetSize(20, 20)
@@ -226,9 +208,7 @@ function LPS:CreateCircleButton(parent, iconName, isClose)
     end)
     return btn
 end
---- Версия в заголовке окна: красная, если локальная версия ниже самой
---- известной проверки, зелёная иначе (актуальная версия или проверка
---- выключена).
+--- Версия в заголовке: красная при устаревшей, зелёная иначе.
 function LPS:PanelApplyVersionColor()
     if not frame or not frame.version then return end
     if LPS.GetVersionStatus and LPS:GetVersionStatus() == "outdated" then
@@ -237,6 +217,195 @@ function LPS:PanelApplyVersionColor()
         frame.version:SetTextColor(0.2, 1, 0.2)
     end
 end
+
+--------------------------------------------------
+-- Метка «НОВИНКА»
+--------------------------------------------------
+--- Небольшая метка «НОВИНКА»/«NEW»: тёмная подложка с золотой рамкой и текстом.
+--- Делается sendiri (не шаблон Blizzard), чтобы работать на всех поддерживаемых
+--- клиентах. Возвращает фрейм с методами Show/Hide. Публичная — используется
+--- также для меток на строках настроек (Builder.lua).
+function LPS:CreateNewBadge(parent)
+    local badge = CreateFrame("Frame", nil, parent)
+    badge:SetHeight(14)
+    badge.bg = badge:CreateTexture(nil, "BACKGROUND")
+    badge.bg:SetAllPoints()
+    badge.bg:SetColorTexture(0, 0, 0, 0.55)
+    badge.border = LPS:CreateBorder(badge, 1)
+    LPS:SetBorderColor(badge, "accentGold", 0.9)
+    badge.text = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    badge.text:SetPoint("LEFT", badge, "LEFT", 4, 0)
+    badge.text:SetPoint("RIGHT", badge, "RIGHT", -4, 0)
+    badge.text:SetJustifyH("CENTER")
+    badge.text:SetText(L.NEW_BADGE or "NEW")
+    LPS:ApplyFontColor(badge.text, "accentGold")
+    badge.text.themeSkip = true
+    local w = (badge.text:GetStringWidth() or 40) + 10
+    badge:SetWidth(math.max(38, w))
+    return badge
+end
+
+--------------------------------------------------
+-- Вкладка «Что нового»
+--------------------------------------------------
+local NEWS_COLORS = {
+    added = { 0.40, 0.85, 0.45 },
+    changed = { 1.00, 0.82, 0.00 },
+    fixed = { 1.00, 0.62, 0.25 },
+    removed = { 1.00, 0.38, 0.38 },
+    other = { 0.80, 0.80, 0.80 },
+}
+
+--- Свёрнутый вид версии: заголовок + краткая строка. Разворачивается кликом.
+local function BuildNewsCard(parent, entry, index)
+    local card = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    card:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        edgeSize = 1,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    card:SetBackdropColor(0, 0, 0, 0.30)
+    LPS:SetBorderColor(card, "border", 0.7)
+
+    local pad = 12
+    local title = card:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    title.themeRole = "heading"
+    title:SetPoint("TOPLEFT", card, "TOPLEFT", pad, -pad + 2)
+    title:SetText("v" .. tostring(entry.version or ""))
+    LPS:ApplyFontColor(title, "accentGold")
+
+    local date = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    date:SetPoint("LEFT", title, "RIGHT", 8, -1)
+    date:SetText(tostring(entry.date or ""))
+    LPS:ApplyFontColor(date, "textMuted")
+
+    local chevron = card:CreateTexture(nil, "OVERLAY")
+    chevron:SetTexture(LPS:GetThemeArt() .. "icon_chevron_down")
+    chevron:SetSize(12, 12)
+    chevron:SetPoint("TOPRIGHT", card, "TOPRIGHT", -pad, -pad)
+    local chevronColor = LPS:GetWidgetColor("accentGold")
+    chevron:SetVertexColor(chevronColor.r, chevronColor.g, chevronColor.b, 0.9)
+
+    -- Тело карточки (группы с пунктами): прячется/показывается; строки
+    -- перекладываются в ApplyFold под текущую ширину, иначе при переносе
+    -- строк они наезжали бы друг на друга.
+    local body = CreateFrame("Frame", nil, card)
+    body:SetPoint("TOPLEFT", card, "TOPLEFT", pad, -pad - 22)
+    body:SetPoint("TOPRIGHT", card, "TOPRIGHT", -pad, -pad - 22)
+    body:Hide()
+
+    local lines = {}
+    local groups = entry.groups or {}
+    for _, g in ipairs(groups) do
+        local header = body:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        header:SetText(tostring(g.label or ""))
+        local col = NEWS_COLORS[g.key] or NEWS_COLORS.other
+        header:SetTextColor(col[1], col[2], col[3])
+        lines[#lines + 1] = { fs = header, indent = 0, gap = 6 }
+        for _, item in ipairs(g.items or {}) do
+            local fs = body:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetJustifyH("LEFT")
+            fs:SetWordWrap(true)
+            fs:SetText("— " .. tostring(item))
+            LPS:ApplyFontColor(fs, "textMuted")
+            lines[#lines + 1] = { fs = fs, indent = 10, gap = 3 }
+        end
+    end
+
+    card.entry = entry
+    card.body = body
+    card.chevron = chevron
+    card.lines = lines
+    card.width = 300
+    card.folded = index > 1   -- только самая новая версия развёрнута
+
+    --- Перекладывает строки тела под ширину card.width и задаёт высоту
+    --- карточки: свёрнутая — только версия и дата, развёрнутая — тело.
+    local function ApplyFold()
+        local folded = card.folded
+        body:SetShown(not folded)
+        chevron:SetRotation(folded and math.rad(180) or 0)
+        body:SetWidth(math.max(1, (card.width or 300) - pad * 2))
+        local y = 0
+        for _, line in ipairs(lines) do
+            local fs = line.fs
+            fs:SetWordWrap(true)
+            fs:ClearAllPoints()
+            fs:SetPoint("TOPLEFT", body, "TOPLEFT", line.indent or 0, y)
+            fs:SetPoint("TOPRIGHT", body, "TOPRIGHT", 0, y)
+            y = y - (fs:GetStringHeight() or 14) - (line.gap or 4)
+        end
+        body:SetHeight(math.max(1, -y))
+        card:SetHeight(folded and 34 or (pad + 22 + (body:GetHeight() or 0) + 8))
+    end
+    card.ApplyFold = ApplyFold
+
+    card:EnableMouse(true)
+    card:SetScript("OnMouseDown", function(self)
+        self.folded = not self.folded
+        ApplyFold()
+        if self.Relayout then self.Relayout() end
+        C_Timer.After(0, function()
+            if self.Relayout then self.Relayout() end
+        end)
+    end)
+    ApplyFold()
+    return card
+end
+
+--- Собирает прокручиваемый список карточек версий (новые сверху).
+local function BuildWhatsNewView(parent)
+    local view = CreateFrame("Frame", nil, parent)
+    view:SetAllPoints(parent)
+    view:Hide()
+
+    local scroll = LPS:CreateScrollFrame(view)
+    scroll:SetPoint("TOPLEFT", view, "TOPLEFT", CONTENT_PAD, -CONTENT_PAD)
+    scroll:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -CONTENT_PAD, CONTENT_PAD)
+
+    local cards = {}
+    local list = LPS.WhatsNew or {}
+    for i, entry in ipairs(list) do
+        local card = BuildNewsCard(scroll.content, entry, i)
+        card.Relayout = function() view:Layout() end
+        cards[#cards + 1] = card
+    end
+    view.cards = cards
+    view.scroll = scroll
+
+    --- Пересборка высот/позиций карточек под текущую ширину.
+    function view:Layout()
+        local w = scroll:GetWidth()
+        if not w or w <= 1 then return end
+        scroll.content:SetWidth(w)
+        local y = 0
+        for _, card in ipairs(cards) do
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", scroll.content, "TOPLEFT", 0, y)
+            card:SetPoint("TOPRIGHT", scroll.content, "TOPRIGHT", 0, y)
+            card.width = w
+            card:ApplyFold()
+            y = y - (card:GetHeight() or 34) - 8
+        end
+        scroll.content:SetHeight(math.max(1, -y))
+        if scroll.SetContentHeight then scroll:SetContentHeight(math.max(1, -y)) end
+    end
+    view:HookScript("OnShow", function(self)
+        self:Layout()
+        -- При первом открытии ширина/раскладка могут ещё не устояться —
+        -- второй проход на следующем кадре добивает высоты карточек.
+        C_Timer.After(0, function()
+            if self:IsShown() then self:Layout() end
+        end)
+    end)
+    scroll:HookScript("OnSizeChanged", function() view:Layout() end)
+    return view
+end
+
+--------------------------------------------------
+-- Каркас окна
+--------------------------------------------------
 function LPS:CreateMainFrame()
     local themeKey = LPS:ThemeGet() and LPS:GetThemeKey()
     if frame and frame.themeKey == themeKey then
@@ -262,7 +431,18 @@ function LPS:CreateMainFrame()
         frame:SetResizeBounds(MIN_WIDTH, MIN_HEIGHT)
     end
     frame:Hide()
+
+    local T = LPS:ThemeGet()
     LPS:ThemeWindow(frame, TITLE_HEIGHT + 1, true)
+
+    -- Текстурный фон окна (если тема задала bgImage) — поверх заливки окна.
+    if T.bgImage then
+        local bg = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+        bg:SetAllPoints()
+        bg:SetTexture(T.bgImage)
+    end
+
+    -- Заголовок.
     frame.titleBar = CreateFrame("Frame", nil, frame)
     frame.titleBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
     frame.titleBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
@@ -282,11 +462,12 @@ function LPS:CreateMainFrame()
     frame.version = frame.titleBar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     frame.version:SetPoint("LEFT", frame.title, "RIGHT", 8, -1)
     frame.version:SetText("v" .. tostring(LPS.addon.version or ""))
-    LPS:ApplyFontColor(frame.version, "textMuted", 0.7)
+    LPS:ApplyFontColor(frame.version, "textMuted", 0.8)
+
     if LPS:GetThemeKey() == "classic" then
         frame.closeBtn = LPS:CreateCircleButton(frame.titleBar, "icon_close", true)
     else
-        frame.closeBtn = LPS:ThemeCloseButton(frame.titleBar, 22)
+        frame.closeBtn = LPS:ThemeIconButton(frame.titleBar, 22, "icon_close")
     end
     frame.closeBtn:SetPoint("RIGHT", frame.titleBar, "RIGHT", -8, 0)
     frame.closeBtn:SetScript("OnClick", function()
@@ -310,34 +491,86 @@ function LPS:CreateMainFrame()
     frame.minBtn:HookScript("OnLeave", function()
         GameTooltip:Hide()
     end)
-    if LPS:GetThemeKey() == "classic" then
-        frame.gearBtn = LPS:CreateCircleButton(frame.titleBar, "icon_gear")
-        frame.gearBtn.icon:SetSize(12, 12)
-    else
-        frame.gearBtn = LPS:ThemeIconButton(frame.titleBar, 22, "icon_gear")
+    -- Верхние вкладки «Настройки / Окно / Что нового».
+    frame.topTabs = {}
+    frame.tabsBar = CreateFrame("Frame", nil, frame)
+    frame.tabsBar:SetPoint("TOPLEFT", frame.titleBar, "BOTTOMLEFT", 8, 0)
+    frame.tabsBar:SetPoint("TOPRIGHT", frame.titleBar, "BOTTOMRIGHT", -8, 0)
+    frame.tabsBar:SetHeight(TAB_BAND)
+    local tabY = -4
+    local prevTab = nil
+    for _, def in ipairs({
+        { key = "settings", label = L.SETTINGS_TAB or "Settings" },
+        { key = "window", label = L.WINDOW_TAB or "Window" },
+        { key = "whatsnew", label = L.WHATS_NEW or "What's New" },
+    }) do
+        local btn = LPS:CreateNavButton(frame.tabsBar, def.label)
+        -- Вертикальные якоря у всех вкладок одни и те же: иначе каждая
+        -- следующая вкладка оказывалась выше предыдущей.
+        btn:SetPoint("TOP", frame.tabsBar, "TOP", 0, tabY)
+        btn:SetPoint("BOTTOM", frame.tabsBar, "BOTTOM", 0, tabY)
+        if prevTab then
+            btn:SetPoint("LEFT", prevTab, "RIGHT", 4, 0)
+        else
+            btn:SetPoint("LEFT", frame.tabsBar, "LEFT", 0, 0)
+        end
+        btn.tabKey = def.key
+        btn:SetScript("OnClick", function()
+            if def.key == "whatsnew" then
+                LPS:PanelSetMode("whatsnew")
+            else
+                LPS:PanelSetMode("settings")
+                LPS:PanelShowPage(def.key == "window" and WINDOW_PAGE
+                    or (frame._lastAddonPage or (pageOrder[1] and pageOrder[1].key)))
+            end
+        end)
+        frame.topTabs[def.key] = btn
+        prevTab = btn
     end
-    frame.gearBtn:SetPoint("RIGHT", frame.minBtn, "LEFT", -6, 0)
-    frame.gearBtn:SetScript("OnClick", function()
-        LPS:PanelToggleWindowSettings()
-    end)
-    frame.gearBtn:HookScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
-        GameTooltip:SetText(L.TIP_WINDOW_SETTINGS or "Window Settings", 1, 1, 1)
-        GameTooltip:Show()
-    end)
-    frame.gearBtn:HookScript("OnLeave", function()
-        GameTooltip:Hide()
-    end)
-    frame.nav = CreateFrame("Frame", nil, frame)
-    frame.nav:SetPoint("TOPLEFT", frame.titleBar, "BOTTOMLEFT", 0, 0)
-    frame.nav:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
+    LPS:PanelLayoutTabs()
+
+    -- Тело: список категорий слева, настройки в центре, инфо-панель справа.
+    frame.body = CreateFrame("Frame", nil, frame)
+    frame.body:SetPoint("TOPLEFT", frame.tabsBar, "BOTTOMLEFT", -8, -2)
+    frame.body:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
+
+    frame.nav = CreateFrame("Frame", nil, frame.body)
+    frame.nav:SetPoint("TOPLEFT")
+    frame.nav:SetPoint("BOTTOMLEFT")
     frame.nav:SetWidth(NAV_WIDTH)
     LPS:ThemeCornerFill(frame.nav, "nav", (LPS:ThemeGet()).windowRadius)
     frame.nav.divider = frame.nav:CreateTexture(nil, "ARTWORK")
     frame.nav.divider:SetPoint("TOPRIGHT", frame.nav, "TOPRIGHT", 0, 0)
     frame.nav.divider:SetPoint("BOTTOMRIGHT", frame.nav, "BOTTOMRIGHT", 0, 0)
     frame.nav.divider:SetWidth(1)
-    LPS:ApplyTextureColor(frame.nav.divider, "border", 1)
+    LPS:ApplyTextureColor(frame.nav.divider, "border", 0.8)
+
+    frame.info = CreateFrame("Frame", nil, frame.body)
+    frame.info:SetPoint("TOPRIGHT")
+    frame.info:SetPoint("BOTTOMRIGHT")
+    frame.info:SetWidth(INFO_WIDTH)
+    LPS:ThemeCornerFill(frame.info, "nav", (LPS:ThemeGet()).windowRadius)
+    frame.info.divider = frame.info:CreateTexture(nil, "ARTWORK")
+    frame.info.divider:SetPoint("TOPLEFT", frame.info, "TOPLEFT", 0, 0)
+    frame.info.divider:SetPoint("BOTTOMLEFT", frame.info, "BOTTOMLEFT", 0, 0)
+    frame.info.divider:SetWidth(1)
+    LPS:ApplyTextureColor(frame.info.divider, "border", 0.8)
+    frame.info.title = frame.info:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    frame.info.title.themeRole = "heading"
+    frame.info.title:SetPoint("TOPLEFT", frame.info, "TOPLEFT", 10, -10)
+    frame.info.title:SetPoint("TOPRIGHT", frame.info, "TOPRIGHT", -10, -10)
+    frame.info.title:SetJustifyH("LEFT")
+    frame.info.title:SetWordWrap(true)
+    frame.info.title:SetText(L.INFO_PANEL_TITLE or "")
+    LPS:ApplyFontColor(frame.info.title, "accentGold")
+    frame.info.body = frame.info:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    frame.info.body:SetPoint("TOPLEFT", frame.info.title, "BOTTOMLEFT", 0, -6)
+    frame.info.body:SetPoint("TOPRIGHT", frame.info, "TOPRIGHT", -10, -6)
+    frame.info.body:SetJustifyH("LEFT")
+    frame.info.body:SetWordWrap(true)
+    frame.info.body:SetText("")
+    LPS:ApplyFontColor(frame.info.body, "textMuted")
+
     frame.navButtons = {}
     local navY = -8
     for _, def in ipairs(pageOrder) do
@@ -345,18 +578,42 @@ function LPS:CreateMainFrame()
         btn:SetPoint("TOPLEFT", frame.nav, "TOPLEFT", 0, navY)
         btn:SetPoint("TOPRIGHT", frame.nav, "TOPRIGHT", -1, navY)
         btn:SetScript("OnClick", function()
+            LPS:PanelSetMode("settings")
             LPS:PanelShowPage(def.key)
         end)
+        -- Путь в реестре НОВИНКА: у страниц дерева ключ «tree_show» — убираем префикс.
+        local newPath = def.key
+        if newPath then newPath = newPath:match("^tree_(.+)$") or newPath end
+        btn.newPath = newPath
+        if LPS.HasNewInPath and LPS:HasNewInPath(newPath) then
+            btn.newBadge = LPS:CreateNewBadge(btn)
+            -- Метка сразу за видимым текстом названия и чуть выше (как
+            -- надстрочная); у текста убираем правый якорь, чтобы ширина была
+            -- по содержимому, а не по всей кнопке.
+            btn.text:ClearAllPoints()
+            btn.text:SetPoint("LEFT", btn, "LEFT", 12, 0)
+            btn.newBadge:SetPoint("LEFT", btn.text, "RIGHT", 6, 0)
+            btn.newBadge:SetPoint("TOP", btn.text, "TOP", 0, 5)
+            btn:HookScript("OnEnter", function(self)
+                LPS:MarkOptionSeen(newPath)
+                LPS:RefreshNewBadges()
+            end)
+        end
         frame.navButtons[def.key] = btn
         navY = navY - 28
     end
-    frame.content = CreateFrame("Frame", nil, frame)
+
+    frame.content = CreateFrame("Frame", nil, frame.body)
     frame.content:SetPoint("TOPLEFT", frame.nav, "TOPRIGHT", CONTENT_PAD, -CONTENT_PAD)
-    frame.content:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -CONTENT_PAD, CONTENT_PAD)
+    frame.content:SetPoint("BOTTOMRIGHT", frame.info, "BOTTOMLEFT", -CONTENT_PAD, CONTENT_PAD)
     frame.content:SetScript("OnSizeChanged", function()
         LPS:PanelSyncPagesGeometry()
     end)
     frame.pageFrames = {}
+
+    -- Представление «Что нового» (поверх тела).
+    frame.news = BuildWhatsNewView(frame.body)
+
     frame.resizeHandle = CreateFrame("Button", nil, frame)
     frame.resizeHandle:SetSize(16, 16)
     frame.resizeHandle:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
@@ -369,14 +626,67 @@ function LPS:CreateMainFrame()
     frame.resizeHandle:SetScript("OnMouseUp", function()
         frame:StopMovingOrSizing()
         LPS:PanelSaveFrameSize()
+        if frame.news and frame.news:IsShown() then frame.news:Layout() end
     end)
     tinsert(UISpecialFrames, "ArpeksLPSConfigFrame")
-    frame:SetScript("OnHide", function()
-
-    end)
+    frame:SetScript("OnHide", function() end)
     LPS:ThemeApplyFonts(frame)
+    LPS:PanelLayoutTabs()
     return frame
 end
+
+--- Ширина верхних вкладок под текущий шрифт (пересчёт после смены
+--- темы/шрифтов и при создании окна).
+function LPS:PanelLayoutTabs()
+    if not frame or not frame.topTabs then return end
+    for _, btn in pairs(frame.topTabs) do
+        local tw = btn.text:GetStringWidth() or 0
+        if tw < 1 then tw = 60 end
+        btn:SetWidth(math.max(80, tw + 24))
+    end
+end
+--- Подсветка активной верхней вкладки: «Настройки», «Окно» (страница window)
+--- или «Что нового» (режим журнала).
+function LPS:PanelSyncTopTabs()
+    if not frame or not frame.topTabs then return end
+    local news = (frame._mode == "whatsnew")
+    local win = (not news and frame._activePage == WINDOW_PAGE)
+    for key, btn in pairs(frame.topTabs) do
+        btn:SetActive((key == "whatsnew" and news)
+            or (key == "window" and win)
+            or (key == "settings" and not news and not win))
+    end
+end
+--- Видимость меток «НОВИНКА» по текущим отметкам: категории держат метку,
+--- пока внутри есть непрочитанные новинки.
+function LPS:RefreshNewBadges()
+    if not frame then return end
+    for _, btn in pairs(frame.navButtons or {}) do
+        if btn.newBadge and btn.newPath then
+            btn.newBadge:SetShown(LPS:HasNewInPath(btn.newPath))
+        end
+    end
+end
+
+--- Переключение режима: "settings" (основное окно) или "whatsnew" (журнал).
+--- Представление «Что нового» — ребёнок тела, поэтому в режиме журнала скрываем
+--- категории/настройки/инфо-панель, а не всё тело.
+function LPS:PanelSetMode(mode)
+    if not frame then return end
+    local news = (mode == "whatsnew")
+    frame._mode = mode
+    if frame.nav then frame.nav:SetShown(not news) end
+    if frame.content then frame.content:SetShown(not news) end
+    if frame.info then frame.info:SetShown(not news) end
+    if frame.news then frame.news:SetShown(news) end
+    -- В журнале «Что нового» ручка изменения размера окна не нужна.
+    if frame.resizeHandle then frame.resizeHandle:SetShown(not news) end
+    LPS:PanelSyncTopTabs()
+    if news and frame.news then
+        frame.news:Layout()
+    end
+end
+
 function LPS:PanelOnThemeChanged()
     local current = frame
     if not current or not current:IsShown() then
@@ -434,6 +744,7 @@ function LPS:PanelShowPage(key)
     if key ~= WINDOW_PAGE then
         frame._lastAddonPage = key
     end
+    LPS:PanelSyncTopTabs()
 end
 function LPS:PanelRefreshActivePage()
     if not frame or not frame:IsShown() or not frame._activePage then return end
@@ -487,9 +798,9 @@ function LPS:PanelSetMinimized(on)
     if (frame._minimized or false) == on then return end
     LPS:PinTopLeft()
     frame._minimized = on
-    frame.nav:SetShown(not on)
-    frame.content:SetShown(not on)
-    frame.resizeHandle:SetShown(not on)
+    frame.tabsBar:SetShown(not on)
+    frame.body:SetShown(not on)
+    frame.resizeHandle:SetShown(not on and frame._mode ~= "whatsnew")
     if on then
         frame._expandedHeight = frame:GetHeight()
         if frame.SetResizeBounds then
@@ -522,6 +833,7 @@ function LPS:PanelShow()
     LPS:PanelSetMinimized(false)
     frame:Show()
     LPS:PanelRefreshTheme()
+    LPS:PanelSetMode("settings")
     LPS:PanelShowPage(frame._activePage or (pageOrder[1] and pageOrder[1].key))
     LPS:PanelSyncPagesGeometry()
     LPS:PanelRefreshActivePage()
@@ -541,4 +853,12 @@ end
 function LPS:PanelIsShown()
     return frame and frame:IsShown()
 end
+
+--- Инфо-панель: показать название и описание наведённой строки настроек.
+function LPS:PanelSetInfo(label, desc)
+    if not frame or not frame.info then return end
+    frame.info.title:SetText(label or "")
+    frame.info.body:SetText(desc or "")
+end
+
 LPS:ThemeOnChange(LPS.PanelOnThemeChanged)

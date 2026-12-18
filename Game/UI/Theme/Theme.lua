@@ -35,8 +35,26 @@ local NON_LATIN = { ruRU = true, koKR = true, zhCN = true, zhTW = true }
 function LPS:UseGameFont()
     return NON_LATIN[GetLocale()] == true
 end
-Theme.ORDER = { "modern", "vintage", "classic", "frost" }
+Theme.ORDER = { "aurum", "modern", "vintage", "classic", "frost" }
 Theme.THEMES = {
+    --- Бронзово-золотая тема: тёмный фон с текстурой, латунные рамки, жёлтые
+    --- заголовки, шрифт игры (Friz Quadrata, кириллица клиентом).
+    --- Акцент (цвет класса) поверх — как и в других темах.
+    aurum = {
+        nameKey = "THEME_AURUM", fallbackName = "Aurum",
+        descKey = "THEME_AURUM_DESC", fallbackDesc = "Dark bronze with gold accents.",
+        titleSize = 16, windowRadius = 8, buttonRadius = 4, sizeBoost = 0,
+        headerFill = true,
+        bgImage = Theme.ART .. "window_bg.png",
+        colors = {
+            window = LPS:HexToColor("#1c1409"), header = LPS:HexToColor("#241a0e"), nav = LPS:HexToColor("#160f07"), surface = LPS:HexToColor("#241a10"),
+            field = LPS:HexToColor("#140d06"), hover = LPS:HexToColor("#3a2c18"), border = LPS:HexToColor("#a67c44"), line = LPS:HexToColor("#7a5c33"),
+            accent = LPS:HexToColor("#ffc857"), text = LPS:HexToColor("#f5efe6"), muted = LPS:HexToColor("#cbb896"), title = LPS:HexToColor("#ffd100"), heading = LPS:HexToColor("#ffc857"),
+            button = LPS:HexToColor("#2e2214"), buttonBorder = LPS:HexToColor("#a67c44"), buttonHover = LPS:HexToColor("#4a3820"), buttonText = LPS:HexToColor("#ffd76a"),
+            primary = LPS:HexToColor("#c9a35a"), primaryBorder = LPS:HexToColor("#e2c07a"), primaryHover = LPS:HexToColor("#d6b06a"), primaryText = LPS:HexToColor("#1c1409"),
+            disabled = LPS:HexToColor("#6b5d4e"),
+        },
+    },
     modern = {
         nameKey = "THEME_MODERN", fallbackName = "Modern",
         descKey = "THEME_MODERN_DESC", fallbackDesc = "Flat charcoal with a green accent.",
@@ -184,7 +202,7 @@ function LPS:GetThemeAccentItems()
 end
 --- Устаревшие ключи тем: старые значения из БД прозрачно переносим в новые
 --- (время жизни аддона: "workbench" -> "modern", "ledger" -> "vintage").
-local LEGACY_THEME_KEYS = { workbench = "modern", ledger = "vintage" }
+local LEGACY_THEME_KEYS = { workbench = "modern", ledger = "vintage", flare = "aurum" }
 function LPS:ThemeLoad()
     local db = LPS:GetDB()
     local ui = db and db.uiOptions
@@ -193,7 +211,7 @@ function LPS:ThemeLoad()
     end
     local key = ui and ui.theme
     if key and LEGACY_THEME_KEYS[key] then key = LEGACY_THEME_KEYS[key] end
-    if not Theme.THEMES[key] then key = "modern" end
+    if not Theme.THEMES[key] then key = "aurum" end
     Theme.key = key
     Theme.T = Theme.THEMES[key]
     local C = {}

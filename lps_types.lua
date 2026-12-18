@@ -335,7 +335,6 @@
 --- @field PanelShowPage fun(self: LPS, key: any): any
 --- @field PanelSyncPagesGeometry fun(self: LPS): any
 --- @field PanelToggle fun(self: LPS): any
---- @field PanelToggleWindowSettings fun(self: LPS): any
 --- @field PinTopLeft fun(self: LPS): any
 --- @field PositionSlotChain fun(self: LPS, chain: any, side: any, frames: any, spacing: any): any
 --- @field ProfileDecode fun(self: LPS, json: any): any

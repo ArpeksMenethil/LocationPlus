@@ -210,6 +210,7 @@ function LPS:CollectOptionRows(group, out, additionalSortKeys)
             hidden = ok and v
         end
         if not hidden then
+            local beforeCount = #out
             local kind = WIDGET_TYPE[node.type]
             local isTogglePair = (kind == "toggle") and node.fullRow ~= true
             if type(node.args) == "table" or type(node.args) == "function" then
@@ -309,6 +310,11 @@ function LPS:CollectOptionRows(group, out, additionalSortKeys)
                     end,
                 }
             end
+            -- Новым пунктам (newKey задан в описании страницы) — метку «НОВИНКА».
+            if #out > beforeCount and node.newKey
+                and type(node.args) ~= "table" and type(node.args) ~= "function" then
+                out[#out].newKey = node.newKey
+            end
         end
     end
     return out
@@ -401,6 +407,9 @@ function LPS:BuildOptionPages()
     end
     local tree = LPS.Options.tree
     if not tree or type(tree.args) ~= "table" then return end
+    if LPS.DEBUG then
+        LPS:DebugRollNewMarks()
+    end
     local Panel = LPS.UI and LPS.UI.Panel
     if not Panel then return end
     local nodes = {}

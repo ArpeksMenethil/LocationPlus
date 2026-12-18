@@ -105,6 +105,7 @@ LPS.Options.BuildTree.tabs.layout = function()
                         type = "range",
                         name = L.LOC_COORDS_GAP,
                         desc = L.LOC_COORDS_GAP_DESC,
+                        newKey = "layout.locCoordsGap",
                         min = -5,
                         max = 50,
                         step = 1,

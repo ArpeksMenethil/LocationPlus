@@ -4,5 +4,6 @@
     <Include file='.\profile_io.lua'/>
     <Include file='.\options_init.lua'/>
     <Include file='.\options_ui.lua'/>
+    <Include file='.\whatsnew.lua'/>
     <Include file='.\Pages\load.xml'/>
 </Ui>

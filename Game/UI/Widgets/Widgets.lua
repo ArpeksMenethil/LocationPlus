@@ -762,6 +762,7 @@ function LPS:CreateNavButton(parent, text)
     btn.text:SetPoint("LEFT", btn, "LEFT", 12, 0)
     btn.text:SetPoint("RIGHT", btn, "RIGHT", -6, 0)
     btn.text:SetJustifyH("LEFT")
+    btn.text:SetWordWrap(false)
     btn.text:SetText(text or "")
     LPS:ApplyFontColor(btn.text, "textMuted")
     btn._active = false

@@ -75,6 +75,7 @@ LPS.Options.BuildTree.tabs.show = function()
                         type = "toggle",
                         name = L.LOC_COORDS,
                         desc = L.LOC_COORDS_DESC,
+                        newKey = "show.locCoords",
 
                         get = function() return LPS:GetOptionDB().show.locCoords end,
                         set = function(_, v)
