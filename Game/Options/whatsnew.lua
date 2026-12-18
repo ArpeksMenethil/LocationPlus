@@ -5,7 +5,7 @@ if not LPS then return end
 --- Список версий для вкладки «Что нового»: новые сверху.
 LPS.WhatsNew = {
     {
-        version = "2.2.6",
+        version = "2.3.0",
         date = "18.12.2026",
         groups = {
             {
