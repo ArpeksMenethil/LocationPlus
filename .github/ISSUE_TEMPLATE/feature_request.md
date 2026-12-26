@@ -4,7 +4,7 @@ about: Предложите свои идеи для развития аддон
   the add‑on.
 title: ''
 labels: New
-assignees: ArpeksMenethil
+assignees: Arpeks
 type: Feature
 
 ---

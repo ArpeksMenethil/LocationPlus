@@ -3,7 +3,7 @@ name: Bug report
 about: Шаблон репорта ошибки / Error report template
 title: "[BUG] "
 labels: New
-assignees: ArpeksMenethil
+assignees: Arpeks
 type: Bug
 
 ---
