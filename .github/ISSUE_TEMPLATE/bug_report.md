@@ -13,6 +13,7 @@ type: Bug
 > All error messages with a general description like “the add‑on is not working” or only containing an error log without a description, I ignore... Please don’t waste my time. Before reporting an error, please disable all other add‑ons and make sure the bug isn’t caused by a conflict with another add‑on.
 
 **Версия аддона (Addon Version):**
+**Версия игры (Game Version):**
 **Язык WoW (WoW language):**
 **Класс персонажа (Character class):**
 
@@ -23,5 +24,10 @@ type: Bug
 
 **Описание проблемы (Description):**
 
+
+**Отчет /lps debug (/lps debug report):**
+> Запустите в игре команду `/lps debug`, скопируйте отчет из открывшегося окна (Ctrl+C) и вставьте его сюда
+> 
+> Run the `/lps debug` command in game, copy the report from the window that opens (Ctrl+C) and paste it here_
 
 **Лог ошибки (Error log):**
